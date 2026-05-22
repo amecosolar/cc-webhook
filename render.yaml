@@ -1,0 +1,37 @@
+# Render service blueprint for the CallConfident DeviceChecker webhook.
+#
+# This file defines a NEW, SEPARATE Render web service. It does not touch any
+# existing Render services on your account (e.g. anything used for RingCx).
+#
+# To deploy:
+#   1. Push this repo to GitHub (e.g. amecosolar/cc-webhook).
+#   2. In Render dashboard: New + → Blueprint → connect this repo.
+#   3. Render reads this file and creates the service automatically.
+#   4. Set the two env vars (ACCOUNT_API_KEY, SHARED_SECRET) in the Render UI
+#      when prompted. Both are marked sync:false here so they're not
+#      committed to git.
+#
+# Free tier notes:
+#   - plan: free
+#   - no disk attached (in-memory storage only)
+#   - service spins down after ~15 min idle; cold-start adds ~30s when CC posts
+#   - Render auto-generates the public URL: <service-name>.onrender.com
+
+services:
+  - type: web
+    name: ameco-cc-webhook
+    runtime: python
+    plan: free
+    region: oregon          # closest US-West region; cheap latency for CC
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 30
+    envVars:
+      - key: ACCOUNT_API_KEY
+        sync: false         # set this in the Render UI; never committed
+      - key: SHARED_SECRET
+        sync: false         # set this in the Render UI; never committed
+      - key: MAX_EVENTS
+        value: "500"
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+    healthCheckPath: /health
